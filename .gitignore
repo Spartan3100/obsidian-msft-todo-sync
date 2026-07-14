@@ -1,0 +1,14 @@
+# build output
+main.js
+main.js.map
+
+# npm
+node_modules/
+package-lock.json
+
+# obsidian test-vault symlinks / local
+data.json
+
+# os
+.DS_Store
+Thumbs.db
