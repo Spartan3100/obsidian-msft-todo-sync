@@ -1,0 +1,9 @@
+# Normalize line endings: store text as LF in the repo, check out native.
+# Silences the "LF will be replaced by CRLF" warnings on Windows.
+* text=auto eol=lf
+
+# Binary assets — never normalize or diff as text.
+*.png binary
+*.jpg binary
+*.gif binary
+*.ico binary

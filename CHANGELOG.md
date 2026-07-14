@@ -15,6 +15,12 @@ directory. No functional changes from 0.9.18 — release-prep only:
 - Bumped version to `1.0.0` (`manifest.json`, `versions.json`, `package.json`)
   and updated the README title.
 - Initialized the git repository and made the initial commit.
+- Added CI release automation: `.github/workflows/release.yml` builds and
+  publishes a GitHub Release (with `main.js`, `manifest.json`, `styles.css`) on
+  any version-tag push, and verifies the tag matches `manifest.json`.
+- Added `version-bump.mjs` + an npm `version` script so `npm version <level>`
+  syncs `manifest.json`/`versions.json` and stages them.
+- Added `.gitattributes` (LF normalization) and `authorUrl` in `manifest.json`.
 
 ## [0.9.18] — 2026-07-14
 
