@@ -5,6 +5,7 @@
   "minAppVersion": "1.5.0",
   "description": "Two-way sync between Microsoft To Do and Obsidian, with reporting, calendar alerts, a pop-out view, and bulk rescheduling.",
   "author": "Liberty Technical Solutions",
-  "authorUrl": "https://libertytech.com",
+  "authorUrl": "https://github.com/Spartan3100/obsidian-msft-todo-sync",
+  "fundingUrl": "https://buymeacoffee.com/spartan3100",
   "isDesktopOnly": true
 }

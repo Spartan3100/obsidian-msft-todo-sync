@@ -20,7 +20,9 @@ directory. No functional changes from 0.9.18 — release-prep only:
   any version-tag push, and verifies the tag matches `manifest.json`.
 - Added `version-bump.mjs` + an npm `version` script so `npm version <level>`
   syncs `manifest.json`/`versions.json` and stages them.
-- Added `.gitattributes` (LF normalization) and `authorUrl` in `manifest.json`.
+- Added `.gitattributes` (LF normalization).
+- Set `manifest.json` `authorUrl` (GitHub repo) and `fundingUrl` (Buy Me a
+  Coffee).
 
 ## [0.9.18] — 2026-07-14
 
