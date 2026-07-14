@@ -125,7 +125,7 @@ export default class MsftTodoSyncPlugin extends Plugin {
 		this.registerView(VIEW_TYPE_DASHBOARD, (leaf) => new DashboardView(leaf, this));
 
 		this.addRibbonIcon("check-circle", "Microsoft To Do: open view", () => {
-			this.activateView();
+			void this.activateView();
 		});
 
 		this.addRibbonIcon("refresh-cw", "Microsoft To Do: sync now", async () => {
@@ -145,7 +145,7 @@ export default class MsftTodoSyncPlugin extends Plugin {
 		});
 
 		this.addCommand({
-			id: "msft-todo-sync-now",
+			id: "sync-now",
 			name: "Sync now",
 			callback: async () => {
 				await this.syncNow();
@@ -407,7 +407,7 @@ export default class MsftTodoSyncPlugin extends Plugin {
 			leaf = workspace.getLeaf("tab");
 			await leaf.setViewState({ type: VIEW_TYPE_TODO, active: true });
 		}
-		workspace.revealLeaf(leaf);
+		await workspace.revealLeaf(leaf);
 	}
 
 	/** Re-render any open To Do / dashboard views (e.g. after a sync). */
@@ -427,7 +427,7 @@ export default class MsftTodoSyncPlugin extends Plugin {
 			leaf = workspace.getLeaf("tab");
 			await leaf.setViewState({ type: VIEW_TYPE_DASHBOARD, active: true });
 		}
-		workspace.revealLeaf(leaf);
+		await workspace.revealLeaf(leaf);
 	}
 
 	async generateReportNote(): Promise<void> {
@@ -483,9 +483,10 @@ export default class MsftTodoSyncPlugin extends Plugin {
 	/** Open a URL in the OS browser (Electron shell, with a window.open fallback). */
 	openExternal(url: string): void {
 		try {
-			// eslint-disable-next-line @typescript-eslint/no-explicit-any
-			const req = (window as any).require;
-			const electron = req ? req("electron") : null;
+			const req = (window as unknown as { require?: (m: string) => unknown }).require;
+			const electron = req?.("electron") as
+				| { shell?: { openExternal?: (u: string) => void } }
+				| undefined;
 			if (electron?.shell?.openExternal) {
 				electron.shell.openExternal(url);
 				return;

@@ -22,13 +22,13 @@ export class PromptModal extends Modal {
 			t.setPlaceholder(this.opts.placeholder ?? "")
 				.setValue(this.value)
 				.onChange((v) => (this.value = v));
-			t.inputEl.style.width = "100%";
+			t.inputEl.setCssStyles({ width: "100%" });
 			t.inputEl.focus();
 			t.inputEl.onkeydown = (e) => {
 				if (e.key === "Enter") this.submit();
 			};
 		});
-		setting.settingEl.style.border = "none";
+		setting.settingEl.setCssStyles({ border: "none" });
 
 		new Setting(contentEl)
 			.addButton((b) => b.setButtonText("Cancel").onClick(() => this.close()))

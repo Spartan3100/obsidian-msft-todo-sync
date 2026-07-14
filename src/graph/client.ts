@@ -47,7 +47,7 @@ export class GraphClient {
 	}
 
 	private sleep(ms: number): Promise<void> {
-		return new Promise((resolve) => setTimeout(resolve, ms));
+		return new Promise((resolve) => window.setTimeout(resolve, ms));
 	}
 
 	private parseRetryAfter(res: RequestUrlResponse, attempt: number): number {
@@ -72,6 +72,20 @@ export class GraphClient {
 		extraHeaders?: Record<string, string>
 	): Promise<T> {
 		const url = path.startsWith("http") ? path : `${GRAPH_BASE}${path}`;
+		// Never attach the bearer token to a non-Graph host. `path` can be a full
+		// URL from a server-supplied nextLink/deltaLink; guard against one ever
+		// pointing off-host so the access token can't leak to another origin.
+		if (path.startsWith("http")) {
+			let host = "";
+			try {
+				host = new URL(url).hostname;
+			} catch {
+				throw new GraphError(`Refusing request to malformed URL.`, 0);
+			}
+			if (host !== "graph.microsoft.com") {
+				throw new GraphError(`Refusing to send credentials to unexpected host: ${host}`, 0);
+			}
+		}
 		let refreshedOn401 = false;
 
 		for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {

@@ -22,7 +22,7 @@ interface RemoteSettingsExt {
  */
 export class SettingsSync {
 	private listId: string | null = null;
-	private pushTimer: ReturnType<typeof setTimeout> | null = null;
+	private pushTimer: number | null = null;
 
 	constructor(
 		private graph: GraphClient,
@@ -62,23 +62,27 @@ export class SettingsSync {
 
 	/** Push the current settings to the account (debounced ~1.5s to coalesce edits). */
 	push(): void {
-		if (this.pushTimer) clearTimeout(this.pushTimer);
-		this.pushTimer = setTimeout(() => void this.flush(), 1500);
+		if (this.pushTimer) window.clearTimeout(this.pushTimer);
+		this.pushTimer = window.setTimeout(() => void this.flush(), 1500);
 	}
 
 	/** Write current settings immediately (best-effort). */
 	async flush(): Promise<void> {
 		if (this.pushTimer) {
-			clearTimeout(this.pushTimer);
+			window.clearTimeout(this.pushTimer);
 			this.pushTimer = null;
 		}
 		try {
 			const listId = await this.targetList();
 			if (!listId) return;
 			const s = this.getSettings();
+			// Only roam once there's a real local edit timestamp. Pushing a blob
+			// stamped with "now" when nothing was edited locally could overwrite a
+			// newer device's settings on its next pull (last-writer-wins).
+			if (!s.settingsUpdatedAt) return;
 			await this.graph.saveListExtension(listId, SETTINGS_EXT, {
 				blob: JSON.stringify(s),
-				updatedAt: s.settingsUpdatedAt || new Date().toISOString(),
+				updatedAt: s.settingsUpdatedAt,
 			});
 		} catch (e) {
 			console.error("[msft-todo-sync] settings roam push failed:", (e as Error).message);

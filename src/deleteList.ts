@@ -70,7 +70,7 @@ export class DeleteListModal extends Modal {
 		this.buttons.addButton((b) =>
 			b
 				.setButtonText("Delete list")
-				.setWarning()
+				.setDestructive()
 				.onClick(async () => {
 					this.close();
 					await this.plugin.deleteList(this.listId, {

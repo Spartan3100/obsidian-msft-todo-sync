@@ -73,9 +73,14 @@ export class SyncEngine {
 
 	async syncNow(interactive = true): Promise<SyncResult> {
 		const allLists = await this.graph.listTaskLists();
-		this.state.forgetListsNotIn(new Set(allLists.map((l) => l.id)));
+		// Only prune state to the fetched lists when we actually got some back; an
+		// empty result is almost always a transient API hiccup, and pruning would
+		// drop delta tokens + rows and force a full (duplicate-prone) resync.
+		if (allLists.length > 0) {
+			this.state.forgetListsNotIn(new Set(allLists.map((l) => l.id)));
+		}
 		const lists = this.scope(allLists);
-		const noteIndex = this.managedNoteIndex();
+		const noteIndex = await this.managedNoteIndex();
 
 		let created = 0;
 		let changedTotal = 0;
@@ -94,10 +99,16 @@ export class SyncEngine {
 		for (const list of lists) {
 			i++;
 			this.onProgress?.({ current: i - 1, total: lists.length, label: list.displayName });
-			const r = await this.reconcileList(list, noteIndex.get(list.id) ?? null, conflicts);
-			created += r.created;
-			changedTotal += r.changed;
-			tasksWritten += Object.keys(this.state.getList(list.id).rows).length;
+			try {
+				const r = await this.reconcileList(list, noteIndex.get(list.id) ?? null, conflicts);
+				created += r.created;
+				changedTotal += r.changed;
+				tasksWritten += Object.keys(this.state.getList(list.id).rows).length;
+			} catch (e) {
+				// One list failing (e.g. a transient Graph error) must not abort the
+				// whole sync — later lists and the final save/conflict-log still run.
+				console.error(`[msft-todo-sync] reconcile failed for "${list.displayName}":`, (e as Error).message);
+			}
 			// Persist + refresh incrementally so a many-list account fills in
 			// progressively instead of appearing empty until the very end.
 			this.state.save();
@@ -163,9 +174,13 @@ export class SyncEngine {
 			else upserts.set(t.id, t);
 		}
 
-		// 2. parse local note (resolve compact keys back to msids)
+		// 2. parse local note (resolve compact keys back to msids). Include the
+		//    freshly-pulled tasks, not just existing rows — after a 410/full
+		//    resync `ls.rows` is empty, and without this every stamped line would
+		//    fail to resolve and be re-created as a duplicate MS task.
 		const keyToMsid = new Map<string, string>();
 		for (const id of Object.keys(ls.rows)) keyToMsid.set(shortKey(id), id);
+		for (const id of upserts.keys()) keyToMsid.set(shortKey(id), id);
 
 		const localByMsid = new Map<string, ParsedTaskLine>();
 		const newLines: ParsedTaskLine[] = [];
@@ -219,7 +234,13 @@ export class SyncEngine {
 				continue;
 			}
 			if (!local) {
-				// tracked but the local line is gone
+				// Tracked, but no local line resolved to this id. Only treat that
+				// as a deletion when we actually read the note this cycle. If
+				// `file` is null (note not found — commonly just a cold metadata
+				// cache right after startup, or a moved/renamed note) we must NOT
+				// untrack or server-delete: that would wipe every task in the list.
+				// Keep the row; writeNoteFromRows recreates the note from state.
+				if (!file) continue;
 				if (this.getSettings().mirrorDeletions) {
 					try {
 						await this.graph.deleteTask(list.id, id);
@@ -234,33 +255,34 @@ export class SyncEngine {
 			}
 
 			const localChanged = signatureFromParsed(local) !== row.localHash;
-			const msChanged = !!ms;
 
-			if (msChanged && !localChanged) {
-				row.ms = ms!;
+			// Narrow on `ms` truthiness (not a separate boolean) so TypeScript
+			// knows it's defined in the branches that use it — no non-null `!`.
+			if (ms && !localChanged) {
+				row.ms = ms;
 				changed.add(id);
-			} else if (localChanged && !msChanged) {
+			} else if (localChanged && !ms) {
 				row.ms = await this.pushLocal(list.id, id, local, row.ms);
 				changed.add(id);
 				localOrigin.add(id);
-			} else if (localChanged && msChanged) {
-				if (this.decideWinner(fileMtime, ms!) === "obsidian") {
+			} else if (localChanged && ms) {
+				if (this.decideWinner(fileMtime, ms) === "obsidian") {
 					row.ms = await this.pushLocal(list.id, id, local, row.ms);
 					localOrigin.add(id);
 					conflicts.push({
 						taskTitle: local.title,
 						listName: list.displayName,
 						winner: "Obsidian",
-						losingSummary: summarizeMs(ms!),
+						losingSummary: summarizeMs(ms),
 					});
 				} else {
 					conflicts.push({
-						taskTitle: ms!.title ?? local.title,
+						taskTitle: ms.title ?? local.title,
 						listName: list.displayName,
 						winner: "Microsoft",
 						losingSummary: summarizeParsed(local),
 					});
-					row.ms = ms!;
+					row.ms = ms;
 				}
 				changed.add(id);
 			}
@@ -306,10 +328,13 @@ export class SyncEngine {
 		) {
 			const due = graphDateOnly(row.ms.dueDateTime);
 			if (due) {
+				// 9 AM in the user's local zone, not UTC — otherwise the reminder
+				// fires at the wrong local hour for anyone not on UTC.
+				const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 				try {
 					row.ms = await this.graph.updateTask(listId, row.ms.id, {
 						isReminderOn: true,
-						reminderDateTime: { dateTime: `${due}T09:00:00.0000000`, timeZone: "UTC" },
+						reminderDateTime: { dateTime: `${due}T09:00:00`, timeZone: tz },
 					});
 				} catch (e) {
 					console.error("[msft-todo-sync] set reminder failed:", (e as Error).message);
@@ -818,7 +843,7 @@ export class SyncEngine {
 			const rem = row.ms.reminderDateTime;
 			if (rem?.dateTime) {
 				const time = rem.dateTime.split("T")[1] ?? "09:00:00.0000000";
-				patch.reminderDateTime = { dateTime: `${date}T${time}`, timeZone: rem.timeZone };
+				patch.reminderDateTime = { dateTime: `${date}T${time}`, timeZone: rem.timeZone || "UTC" };
 				patch.isReminderOn = true;
 			}
 			try {
@@ -838,7 +863,7 @@ export class SyncEngine {
 	private async rewriteById(listId: string): Promise<void> {
 		const ls = this.state.getList(listId);
 		const list: TodoTaskList = { id: listId, displayName: ls.listName ?? listId };
-		await this.writeNoteFromRows(list, ls, this.managedNoteIndex().get(listId) ?? null);
+		await this.writeNoteFromRows(list, ls, (await this.managedNoteIndex()).get(listId) ?? null);
 	}
 
 	// ---- note IO ------------------------------------------------------------
@@ -871,7 +896,7 @@ export class SyncEngine {
 
 		await this.graph.deleteList(listId);
 
-		const file = this.managedNoteIndex().get(listId);
+		const file = (await this.managedNoteIndex()).get(listId);
 		if (file) {
 			try {
 				await this.app.fileManager.trashFile(file);
@@ -902,16 +927,36 @@ export class SyncEngine {
 		return body;
 	}
 
-	private managedNoteIndex(): Map<string, TFile> {
+	private async managedNoteIndex(): Promise<Map<string, TFile>> {
 		const map = new Map<string, TFile>();
 		const folder = normalizePath(this.getSettings().managedFolder || "MSFT To Do");
 		for (const file of this.app.vault.getMarkdownFiles()) {
 			if (folder && file.path !== folder && !file.path.startsWith(`${folder}/`)) continue;
-			const fm = this.app.metadataCache.getFileCache(file)?.frontmatter;
-			const id = fm?.["msft-todo-list-id"];
+			let id = this.app.metadataCache.getFileCache(file)?.frontmatter?.["msft-todo-list-id"];
+			if (typeof id !== "string") {
+				// Metadata cache can be cold (e.g. right after startup). Read the
+				// file's frontmatter directly rather than mistake an existing note
+				// for a missing one — otherwise reconcile would untrack/overwrite
+				// all its tasks.
+				id = await this.readListIdFromFile(file);
+			}
 			if (typeof id === "string") map.set(id, file);
 		}
 		return map;
+	}
+
+	/** Best-effort read of the `msft-todo-list-id` frontmatter value straight from
+	 *  a file's text, for when the metadata cache hasn't populated yet. */
+	private async readListIdFromFile(file: TFile): Promise<string | undefined> {
+		try {
+			const text = await this.app.vault.cachedRead(file);
+			const fm = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+			if (!fm) return undefined;
+			const m = fm[1].match(/^msft-todo-list-id:\s*["']?([^"'\r\n]+)["']?\s*$/m);
+			return m ? m[1].trim() : undefined;
+		} catch {
+			return undefined;
+		}
 	}
 
 	private async writeNoteFromRows(

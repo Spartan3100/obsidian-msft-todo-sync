@@ -1,11 +1,11 @@
 {
   "id": "msft-todo-sync",
   "name": "Sync for Microsoft To Do",
-  "version": "1.0.0",
-  "minAppVersion": "1.5.0",
-  "description": "Two-way sync between Microsoft To Do and Obsidian, with reporting, calendar alerts, a pop-out view, and bulk rescheduling.",
+  "version": "1.0.1",
+  "minAppVersion": "1.8.0",
+  "description": "Two-way sync with Microsoft To Do, plus reporting, calendar alerts, a pop-out task view, and bulk rescheduling.",
   "author": "Liberty Technical Solutions",
-  "authorUrl": "https://github.com/Spartan3100/obsidian-msft-todo-sync",
+  "authorUrl": "https://github.com/Spartan3100",
   "fundingUrl": "https://buymeacoffee.com/spartan3100",
   "isDesktopOnly": true
 }

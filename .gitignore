@@ -4,7 +4,6 @@ main.js.map
 
 # npm
 node_modules/
-package-lock.json
 
 # obsidian test-vault symlinks / local
 data.json

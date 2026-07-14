@@ -116,7 +116,7 @@ export class DashboardView extends ItemView {
 			row.createDiv({ cls: "mtd-bar-label", text: d.label });
 			const track = row.createDiv({ cls: "mtd-bar-track" });
 			const fill = track.createDiv({ cls: "mtd-bar-fill" });
-			fill.style.width = `${(d.value / max) * 100}%`;
+			fill.setCssStyles({ width: `${(d.value / max) * 100}%` });
 			row.createDiv({ cls: "mtd-bar-num", text: String(d.value) });
 		}
 	}
@@ -133,9 +133,9 @@ export class DashboardView extends ItemView {
 			row.createDiv({ cls: "mtd-bar-label", text: d.label });
 			const track = row.createDiv({ cls: "mtd-bar-track" });
 			const a = track.createDiv({ cls: "mtd-bar-fill mtd-seg-a" });
-			a.style.width = `${(d.open / max) * 100}%`;
+			a.setCssStyles({ width: `${(d.open / max) * 100}%` });
 			const b = track.createDiv({ cls: "mtd-bar-fill mtd-seg-b" });
-			b.style.width = `${(d.completed / max) * 100}%`;
+			b.setCssStyles({ width: `${(d.completed / max) * 100}%` });
 			row.createDiv({ cls: "mtd-bar-num", text: `${d.open}/${d.completed}` });
 		}
 		parent.createEl("p", {

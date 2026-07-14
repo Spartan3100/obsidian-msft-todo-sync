@@ -1,6 +1,6 @@
 {
   "name": "obsidian-msft-todo-sync",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Two-way sync between Microsoft To Do and Obsidian.",
   "main": "main.js",
   "scripts": {
@@ -16,7 +16,6 @@
     "obsidian": "latest",
     "esbuild": "^0.21.0",
     "typescript": "^5.4.0",
-    "@types/node": "^20.0.0",
-    "builtin-modules": "^3.3.0"
+    "@types/node": "^20.0.0"
   }
 }

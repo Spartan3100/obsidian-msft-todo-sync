@@ -117,8 +117,15 @@ export class TodoView extends ItemView {
 	private dragging: { type: "list" | "group"; id: string } | null = null;
 
 	// Debounced center re-render for the search box, so typing doesn't rebuild
-	// the whole list on every keystroke (fires ~140ms after the last keypress).
-	private searchRender = debounce(() => this.renderCenterOnly(), 140, true);
+	// the whole list on every keystroke (fires ~220ms after the last keypress).
+	private searchRender = debounce(() => this.renderCenterOnly(), 220, true);
+
+	// Cap on how many rows a search renders at once. Broad queries (e.g. a single
+	// letter) can match thousands of tasks; building that many DOM rows on the
+	// main thread is what made typing feel laggy. Extra matches show a hint to
+	// refine. Only applied while searching, where drag-reorder is disabled, so
+	// this can't truncate a persisted manual order.
+	private static readonly MAX_SEARCH_ROWS = 200;
 
 	// Responsive state.
 	private viewWidth = 1200;
@@ -161,11 +168,11 @@ export class TodoView extends ItemView {
 		this.ro.observe(this.contentEl);
 
 		// Esc closes the detail panel (only when focus is within this view).
-		this.registerDomEvent(document, "keydown", (e) => {
+		this.registerDomEvent(activeDocument, "keydown", (e) => {
 			if (
 				e.key === "Escape" &&
 				this.selectedTaskId &&
-				this.contentEl.contains(document.activeElement)
+				this.contentEl.contains(activeDocument.activeElement)
 			) {
 				this.closeDetail();
 			}
@@ -376,12 +383,12 @@ export class TodoView extends ItemView {
 	private applyProgress(p: { current: number; total: number; label: string } | null): void {
 		if (!this.progressEl || !this.progressFill || !this.progressLabel) return;
 		if (!p || p.total === 0) {
-			this.progressEl.style.display = "none";
+			this.progressEl.setCssStyles({ display: "none" });
 			return;
 		}
 		const pct = Math.round((p.current / p.total) * 100);
-		this.progressEl.style.display = "block";
-		this.progressFill.style.width = `${pct}%`;
+		this.progressEl.setCssStyles({ display: "block" });
+		this.progressFill.setCssStyles({ width: `${pct}%` });
 		this.progressLabel.setText(`Syncing ${p.current}/${p.total} · ${p.label} · ${pct}%`);
 	}
 
@@ -436,7 +443,7 @@ export class TodoView extends ItemView {
 				this.detailEl = layout.createDiv({
 					cls: `mtd-detail mtd-detail-push${justOpened ? " is-entering" : ""}`,
 				});
-				this.detailEl.style.flexBasis = `${this.detailWidth}px`;
+				this.detailEl.setCssStyles({ flexBasis: `${this.detailWidth}px` });
 				this.attachResizer(this.detailEl.createDiv({ cls: "mtd-detail-resizer" }));
 			}
 			this.renderDetail(this.detailEl);
@@ -454,14 +461,14 @@ export class TodoView extends ItemView {
 			const onMove = (m: MouseEvent) => {
 				const next = Math.min(640, Math.max(240, startW + (startX - m.clientX)));
 				this.detailWidth = next;
-				if (this.detailEl) this.detailEl.style.flexBasis = `${next}px`;
+				if (this.detailEl) this.detailEl.setCssStyles({ flexBasis: `${next}px` });
 			};
 			const onUp = () => {
-				document.removeEventListener("mousemove", onMove);
-				document.removeEventListener("mouseup", onUp);
+				activeDocument.removeEventListener("mousemove", onMove);
+				activeDocument.removeEventListener("mouseup", onUp);
 			};
-			document.addEventListener("mousemove", onMove);
-			document.addEventListener("mouseup", onUp);
+			activeDocument.addEventListener("mousemove", onMove);
+			activeDocument.addEventListener("mouseup", onUp);
 		};
 	}
 
@@ -1066,19 +1073,41 @@ export class TodoView extends ItemView {
 			this.renderMissed(center);
 		}
 
-		const items = this.currentItems();
+		const all = this.currentItems();
 		const listEl = center.createDiv({
 			cls: `mtd-tasklist${this.density === "compact" ? " is-dense" : ""}`,
 		});
 
-		if (items.length === 0) {
-			listEl.createDiv({ cls: "mtd-noitems", text: "Nothing due today." });
+		if (all.length === 0) {
+			listEl.createDiv({ cls: "mtd-noitems", text: this.emptyListText() });
 			return;
 		}
+
+		// While searching, cap how many rows we build so a broad query doesn't
+		// freeze the UI rendering thousands of rows. Reorder is disabled during
+		// search, so slicing here can't corrupt a saved manual order.
+		const searching = !!this.query.trim();
+		const capped = searching && all.length > TodoView.MAX_SEARCH_ROWS;
+		const items = capped ? all.slice(0, TodoView.MAX_SEARCH_ROWS) : all;
 
 		for (const item of items) {
 			this.renderTaskRow(listEl, item);
 		}
+
+		if (capped) {
+			listEl.createDiv({
+				cls: "mtd-noitems",
+				text: `Showing the first ${TodoView.MAX_SEARCH_ROWS} of ${all.length} matches — refine your search to narrow it down.`,
+			});
+		}
+	}
+
+	/** Context-appropriate text for an empty task list. */
+	private emptyListText(): string {
+		if (this.query.trim()) return "No tasks match your search.";
+		if (this.sel.kind === "smart" && this.sel.key === "today") return "Nothing due today.";
+		if (this.sel.kind === "smart" && this.sel.key === "completed") return "No completed tasks yet.";
+		return "No tasks here.";
 	}
 
 	private missedCollapsed = false;
@@ -1613,7 +1642,7 @@ export class TodoView extends ItemView {
 
 		this.dragTaskId = row.dataset.taskId ?? null;
 		row.addClass("is-dragging");
-		document.body.addClass("mtd-reordering");
+		activeDocument.body.addClass("mtd-reordering");
 		grip.setPointerCapture(e.pointerId);
 
 		const onMove = (ev: PointerEvent) => {
@@ -1649,7 +1678,7 @@ export class TodoView extends ItemView {
 				/* capture already gone */
 			}
 			row.removeClass("is-dragging");
-			document.body.removeClass("mtd-reordering");
+			activeDocument.body.removeClass("mtd-reordering");
 			this.dragTaskId = null;
 			this.saveOrder(this.rowIds(listEl));
 			// Re-render so importance/overdue styling reflects the new positions.
@@ -1804,7 +1833,7 @@ export class TodoView extends ItemView {
 			const row = wrap.createDiv({ cls: "mtd-bar-row" });
 			row.createDiv({ cls: "mtd-bar-label", text: d.label });
 			const track = row.createDiv({ cls: "mtd-bar-track" });
-			track.createDiv({ cls: "mtd-bar-fill" }).style.width = `${(d.value / max) * 100}%`;
+			track.createDiv({ cls: "mtd-bar-fill" }).setCssStyles({ width: `${(d.value / max) * 100}%` });
 			row.createDiv({ cls: "mtd-bar-num", text: String(d.value) });
 		}
 	}

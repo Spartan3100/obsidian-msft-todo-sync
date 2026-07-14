@@ -33,7 +33,7 @@ export class AddTaskModal extends Modal {
 		titleInput.onkeydown = (e) => {
 			if (e.key === "Enter") void this.submit();
 		};
-		setTimeout(() => titleInput.focus(), 0);
+		window.setTimeout(() => titleInput.focus(), 0);
 
 		new Setting(contentEl).setName("List").addDropdown((d) => {
 			for (const l of lists) d.addOption(l.id, l.name);

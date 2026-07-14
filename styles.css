@@ -548,8 +548,8 @@
    cursor everywhere so the interaction feels like one continuous hold. */
 body.mtd-reordering,
 body.mtd-reordering * {
-	cursor: grabbing !important;
-	user-select: none !important;
+	cursor: grabbing;
+	user-select: none;
 }
 
 /* ---- My Day: missed / earlier ---- */

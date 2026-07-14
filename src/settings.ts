@@ -90,12 +90,12 @@ export class MsftTodoSettingTab extends PluginSettingTab {
 		const { containerEl } = this;
 		containerEl.empty();
 
-		containerEl.createEl("h2", {
-			text: `Microsoft To Do Sync (v${this.plugin.manifest.version})`,
-		});
+		new Setting(containerEl)
+			.setName(`Microsoft To Do Sync (v${this.plugin.manifest.version})`)
+			.setHeading();
 
 		// ---- Connection ----
-		containerEl.createEl("h3", { text: "Connection" });
+		new Setting(containerEl).setName("Connection").setHeading();
 
 		const configured = this.plugin.auth.isConfigured();
 		const signedIn = this.plugin.auth.isSignedIn();
@@ -143,7 +143,7 @@ export class MsftTodoSettingTab extends PluginSettingTab {
 			conn.addButton((btn) =>
 				btn
 					.setButtonText("Sign out")
-					.setWarning()
+					.setDestructive()
 					.onClick(async () => {
 						await this.plugin.auth.signOut();
 						new Notice("Signed out of Microsoft To Do.");
@@ -163,7 +163,7 @@ export class MsftTodoSettingTab extends PluginSettingTab {
 		if (!signedIn) return;
 
 		// ---- Sync ----
-		containerEl.createEl("h3", { text: "Sync" });
+		new Setting(containerEl).setName("Sync").setHeading();
 
 		new Setting(containerEl)
 			.setName("Sync now")
@@ -242,7 +242,7 @@ export class MsftTodoSettingTab extends PluginSettingTab {
 			);
 
 		// ---- Reconcile / safety ----
-		containerEl.createEl("h3", { text: "Conflicts & deletions" });
+		new Setting(containerEl).setName("Conflicts & deletions").setHeading();
 
 		new Setting(containerEl)
 			.setName("Conflict tiebreak")
@@ -273,7 +273,7 @@ export class MsftTodoSettingTab extends PluginSettingTab {
 			);
 
 		// ---- Checklist promotion ----
-		containerEl.createEl("h3", { text: "Checklist promotion" });
+		new Setting(containerEl).setName("Checklist promotion").setHeading();
 		new Setting(containerEl)
 			.setName("Default inbox list")
 			.setDesc('Ad-hoc "Send to Microsoft To Do" items with no chosen list go here.')
@@ -285,7 +285,7 @@ export class MsftTodoSettingTab extends PluginSettingTab {
 			);
 
 		// ---- Reminders & calendar (Phase 9) ----
-		containerEl.createEl("h3", { text: "Reminders & calendar events" });
+		new Setting(containerEl).setName("Reminders & calendar events").setHeading();
 
 		new Setting(containerEl)
 			.setName("Set a To Do reminder on due tasks")
@@ -338,7 +338,7 @@ export class MsftTodoSettingTab extends PluginSettingTab {
 		}
 
 		// ---- Appearance / feedback ----
-		containerEl.createEl("h3", { text: "Feedback" });
+		new Setting(containerEl).setName("Feedback").setHeading();
 		new Setting(containerEl)
 			.setName("Completion chime")
 			.setDesc("Play a short sound when you mark a task complete.")
@@ -364,7 +364,7 @@ export class MsftTodoSettingTab extends PluginSettingTab {
 			);
 
 		// ---- Reporting ----
-		containerEl.createEl("h3", { text: "Reporting" });
+		new Setting(containerEl).setName("Reporting").setHeading();
 		new Setting(containerEl)
 			.setName("Record an event log for reporting")
 			.setDesc("Appends point-in-time snapshots each sync so time-based metrics can accrue.")

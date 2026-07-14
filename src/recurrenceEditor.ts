@@ -62,10 +62,10 @@ export function renderRecurrenceEditor(
 	const renderDays = () => {
 		days.empty();
 		if (spec?.type !== "weekly") {
-			days.style.display = "none";
+			days.setCssStyles({ display: "none" });
 			return;
 		}
-		days.style.display = "flex";
+		days.setCssStyles({ display: "flex" });
 		const selected = new Set(spec.daysOfWeek ?? []);
 		for (let i = 0; i < 7; i++) {
 			const day = DOW[i];
@@ -87,9 +87,9 @@ export function renderRecurrenceEditor(
 	const renderEnd = () => {
 		const end = spec?.end ?? { kind: "never" };
 		endSel.value = end.kind;
-		endDate.style.display = end.kind === "onDate" ? "" : "none";
-		endCount.style.display = end.kind === "after" ? "" : "none";
-		endCountLabel.style.display = end.kind === "after" ? "" : "none";
+		endDate.setCssStyles({ display: end.kind === "onDate" ? "" : "none" });
+		endCount.setCssStyles({ display: end.kind === "after" ? "" : "none" });
+		endCountLabel.setCssStyles({ display: end.kind === "after" ? "" : "none" });
 		if (end.kind === "onDate") endDate.value = end.onDate ?? "";
 		if (end.kind === "after") endCount.value = String(end.count || 1);
 	};
@@ -97,10 +97,10 @@ export function renderRecurrenceEditor(
 	/** Sync every control to the current spec and show/hide the body. */
 	const renderBody = () => {
 		if (!spec) {
-			body.style.display = "none";
+			body.setCssStyles({ display: "none" });
 			return;
 		}
-		body.style.display = "";
+		body.setCssStyles({ display: "" });
 		freqSel.value = spec.type;
 		interval.value = String(spec.interval ?? 1);
 		renderDays();

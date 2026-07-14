@@ -200,10 +200,10 @@ export function parseTaskLine(line: string): ParsedTaskLine | null {
 	content = content.replace(DONE_DATE_RE, "");
 
 	let importance: Importance | null = null;
-	if (/[⏫🔺]/.test(content)) importance = "high";
-	else if (/[🔽⏬]/.test(content)) importance = "low";
-	else if (/🔼/.test(content)) importance = "normal";
-	content = content.replace(/[⏫🔺🔽⏬🔼🔁]/g, "");
+	if (/[⏫🔺]/u.test(content)) importance = "high";
+	else if (/[🔽⏬]/u.test(content)) importance = "low";
+	else if (/🔼/u.test(content)) importance = "normal";
+	content = content.replace(/[⏫🔺🔽⏬🔼🔁]/gu, "");
 
 	const title = content.replace(/\s+/g, " ").trim();
 
@@ -255,8 +255,11 @@ export function parsedToGraph(p: ParsedTaskLine): Partial<TodoTask> {
 		importance: p.importance ?? "normal",
 	};
 	body.dueDateTime = p.due ? dateToGraph(p.due) : null as unknown as undefined;
-	if (p.done) {
-		body.completedDateTime = dateToGraph(p.completed ?? new Date().toISOString().slice(0, 10));
+	// Only send a completion date when the line actually carries one (✅ date).
+	// Otherwise leave it to Graph — sending "today" would overwrite the real
+	// completion date on any later push.
+	if (p.done && p.completed) {
+		body.completedDateTime = dateToGraph(p.completed);
 	}
 	return body;
 }
